@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ミニToDoアプリ</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --border: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    input[type="text"]:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: background-color 0.15s ease;
+    }
+
+    .add-btn {
+      padding: 10px 16px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .add-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .clear-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 0.85rem;
+    }
+
+    .clear-btn:hover {
+      color: var(--danger);
+      background: #fef2f2;
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .todo-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .todo-text {
+      word-break: break-word;
+    }
+
+    .done .todo-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .del-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 0.85rem;
+    }
+
+    .del-btn:hover {
+      color: var(--danger);
+      background: #fef2f2;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 0;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>ミニToDoアプリ</h1>
+    <p class="subtitle">データはブラウザ内に保存されます（完全無料・サーバー不要）</p>
+
+    <form id="todo-form">
+      <input
+        id="todo-input"
+        type="text"
+        placeholder="やること・作りたい機能を入力..."
+        autocomplete="off"
+        required
+      />
+      <button class="add-btn" type="submit">追加</button>
+    </form>
+
+    <div class="status">
+      <span id="count-label">残り 0 件</span>
+      <button id="clear-done-btn" class="clear-btn" type="button">完了を削除</button>
+    </div>
+
+    <ul id="todo-list"></ul>
+    <p id="empty-msg" class="empty">まだタスクはありません。1つ追加してみましょう。</p>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "free_mini_todos_v1";
+    let todos = loadTodos();
+
+    const form = document.getElementById("todo-form");
+    const input = document.getElementById("todo-input");
+    const list = document.getElementById("todo-list");
+    const countLabel = document.getElementById("count-label");
+    const clearDoneBtn = document.getElementById("clear-done-btn");
+    const emptyMsg = document.getElementById("empty-msg");
+
+    function loadTodos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        console.error("読み込みエラー:", e);
+        return [];
+      }
+    }
+
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (e) {
+        console.error("保存エラー:", e);
+      }
+    }
+
+    function render() {
+      list.innerHTML = "";
+
+      todos.forEach((todo) => {
+        const li = document.createElement("li");
+        if (todo.done) li.classList.add("done");
+
+        const left = document.createElement("div");
+        left.className = "todo-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = todo.done;
+        checkbox.addEventListener("change", () => {
+          todo.done = checkbox.checked;
+          saveTodos();
+          render();
+        });
+
+        const span = document.createElement("span");
+        span.className = "todo-text";
+        span.textContent = todo.text;
+
+        left.append(checkbox, span);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn";
+        delBtn.type = "button";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          todos = todos.filter((item) => item.id !== todo.id);
+          saveTodos();
+          render();
+        });
+
+        li.append(left, delBtn);
+        list.appendChild(li);
+      });
+
+      const remaining = todos.filter((t) => !t.done).length;
+      countLabel.textContent = `残り ${remaining} 件（全 ${todos.length} 件）`;
+      emptyMsg.style.display = todos.length === 0 ? "block" : "none";
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      todos.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        text,
+        done: false
+      });
+
+      input.value = "";
+      saveTodos();
+      render();
+    });
+
+    clearDoneBtn.addEventListener("click", () => {
+      todos = todos.filter((t) => !t.done);
+      saveTodos();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
